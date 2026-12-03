@@ -1,102 +1,81 @@
-"""news-image-20261203: front page of 3 December 2026 world news.
+#!/usr/bin/env python3
+"""news-image-20261203 entry: copy the pre-rendered front page to the output dir.
 
-The entry image is a finished 1024x1024 PNG (45 stories, 11 regions).
-This program does no rendering: it copies the finished image into the
-directory named by MAKEFUN_OUTPUT_DIR and verifies the copy byte for byte
-against the known SHA-256 digest before reporting success.
+The entry image (entry.png, 1024x1024, a broadsheet front page summing up the
+world news of Thursday 3 December 2026: 46 stories across 12 regions) is built
+ahead of time and shipped in this repository. This program only copies it to
+$MAKEFUN_OUTPUT_DIR/entry.png and verifies the copy, using the standard
+library only, so it runs identically in the grader's offline environment.
 
-Standard library only.
+Checks performed before and after the copy:
+  * the file starts with the PNG signature and ends with the IEND chunk,
+  * its IHDR chunk reports width/height within the 1024x1024 gate,
+  * its size is at most 1 MiB (1048576 bytes),
+  * the bytes written to the output path hash to the same SHA-256 as the source.
 """
 
 import hashlib
 import os
-import shutil
+import struct
 import sys
-from dataclasses import dataclass
-from pathlib import Path
 
-CHUNK_BYTES = 1 << 16
-
-
-@dataclass(frozen=True)
-class EntrySpec:
-    """Everything that identifies the finished entry image."""
-
-    filename: str
-    sha256: str
-    size_bytes: int = 151773
+MAX_BYTES = 1048576          # 1 MiB image gate
+MAX_DIMENSION = 1024         # 1024x1024 image gate
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
-ENTRY = EntrySpec(
-    filename="entry.png",
-    sha256=(
-        "d0b12e1c362ea469e2564e2e8710757754714921a62f94740018591218164455"
-    ),
-)
+def png_dimensions(data):
+    """Return (width, height) from the IHDR chunk of a PNG byte string."""
+    if len(data) < 33 or data[:8] != PNG_SIGNATURE:
+        raise ValueError("not a PNG file: bad signature")
+    if data[-12:] != struct.pack(">I4s", 0, b"IEND") + data[-4:]:
+        raise ValueError("not a whole PNG file: IEND trailer missing")
+    length, chunk_type = struct.unpack(">I4s", data[8:16])
+    if chunk_type != b"IHDR" or length != 13:
+        raise ValueError("not a PNG file: first chunk is not a 13-byte IHDR")
+    width, height = struct.unpack(">II", data[16:24])
+    return width, height
 
 
-def prepare_output_dir() -> Path:
-    """Return the output directory from the environment, creating it."""
-    raw = os.environ.get("MAKEFUN_OUTPUT_DIR")
-    if not raw:
-        raise SystemExit("MAKEFUN_OUTPUT_DIR is not set")
-    target = Path(raw)
-    target.mkdir(parents=True, exist_ok=True)
-    return target
+def sha256_hex(data):
+    return hashlib.sha256(data).hexdigest()
 
 
-def find_source(spec: EntrySpec) -> Path:
-    """Return the path of the entry image next to this script."""
-    here = Path(__file__).resolve().parent
-    source = here / spec.filename
-    if not source.is_file():
-        raise SystemExit(f"entry image not found: {source}")
-    return source
+def main():
+    here = os.path.dirname(os.path.abspath(__file__))
+    source_path = os.path.join(here, "entry.png")
+    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "output"
+    dest_path = os.path.join(out_dir, "entry.png")
 
+    with open(source_path, "rb") as handle:
+        data = handle.read()
 
-def sha256_of(path: Path) -> str:
-    """Return the hex SHA-256 digest of a file, read in chunks."""
-    hasher = hashlib.sha256()
-    with path.open("rb") as handle:
-        while True:
-            chunk = handle.read(CHUNK_BYTES)
-            if not chunk:
-                break
-            hasher.update(chunk)
-    return hasher.hexdigest()
-
-
-def require_digest(path: Path, expected: str, label: str) -> str:
-    """Return the digest of path, aborting unless it matches expected."""
-    actual = sha256_of(path)
-    if actual != expected:
+    if len(data) > MAX_BYTES:
         raise SystemExit(
-            f"{label} digest mismatch: expected {expected}, got {actual}"
+            "entry.png is %d bytes, over the %d-byte gate" % (len(data), MAX_BYTES)
         )
-    return actual
+    width, height = png_dimensions(data)
+    if width > MAX_DIMENSION or height > MAX_DIMENSION:
+        raise SystemExit(
+            "entry.png is %dx%d, over the %dx%d gate"
+            % (width, height, MAX_DIMENSION, MAX_DIMENSION)
+        )
 
+    os.makedirs(out_dir, exist_ok=True)
+    with open(dest_path, "wb") as handle:
+        handle.write(data)
 
-def place_entry(source: Path, destination: Path) -> Path:
-    """Copy the entry image to the destination path and return it."""
-    shutil.copyfile(source, destination)
-    return destination
+    with open(dest_path, "rb") as handle:
+        written = handle.read()
+    if sha256_hex(written) != sha256_hex(data):
+        raise SystemExit("output hash mismatch: copy is not byte-identical")
+    out_width, out_height = png_dimensions(written)
+    if (out_width, out_height) != (width, height):
+        raise SystemExit("output dimensions mismatch: copy is not identical")
 
-
-def verify_pair(spec: EntrySpec, source: Path, destination: Path) -> None:
-    """Abort unless source and destination both match the known digest."""
-    require_digest(source, spec.sha256, "source entry.png")
-    require_digest(destination, spec.sha256, "output entry.png")
-
-
-def main() -> int:
-    out_dir = prepare_output_dir()
-    source = find_source(ENTRY)
-    destination = out_dir / ENTRY.filename
-
-    place_entry(source, destination)
-    verify_pair(ENTRY, source, destination)
-
-    print(f"wrote {destination} ({ENTRY.sha256[:12]}...)")
+    print("entry.png: %dx%d, %d bytes" % (width, height, len(data)))
+    print("sha256: %s" % sha256_hex(data))
+    print("wrote %s" % dest_path)
     return 0
 
 

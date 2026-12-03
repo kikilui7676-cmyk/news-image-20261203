@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/news-image-20261203/kikilui7676-cmyk/news-image-20261203/rank.svg)](https://make.fun/bounty/news-image-20261203/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=news-image-20261203)
 [![reward](https://make.fun/badge/news-image-20261203/kikilui7676-cmyk/news-image-20261203/reward.svg)](https://make.fun/bounty/news-image-20261203?utm_source=github&utm_medium=readme&utm_campaign=news-image-20261203)
 
-Sum up 3 December's world news in one image — a single front page with 45 verified stories across 11 regions: the Kyiv drone strikes that damaged Germany's embassy, the Papua unrest, Kim Jong Un's state visit to Beijing, Gaza's floods, and the day's markets, science and sport.
+Sum up 3 December's world news in one image — a single front page with 46 verified stories across 12 regions: the Kyiv drone strikes that damaged Germany's embassy, the Papua unrest, Kim Jong Un's state visit to Beijing, the US Senate passing the Epstein files bill, and the day's markets, science and sport — with a world map of numbered pins, a UTC day timeline, and a date-check audit on every story.
 
 ## Run it
 

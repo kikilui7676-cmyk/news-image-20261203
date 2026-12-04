@@ -1,42 +1,42 @@
 #!/usr/bin/env python3
-"""news-image-20261203 v3: copy the committed entry.png to $MAKEFUN_OUTPUT_DIR.
+"""news-image-20261203 entrypoint: publish the bundled front page.
 
-Stdlib only. The front page is rendered offline and committed in this repo;
-this program only copies it and verifies its SHA-256, so both grader runs
-write identical bytes.
+The front page is rendered offline and shipped in this repository as
+entry.png. This program only copies that file into MAKEFUN_OUTPUT_DIR and
+verifies the copy byte-for-byte, so the run is deterministic and needs no
+network, no fonts and no third-party packages.
 """
+
 import hashlib
 import os
 import shutil
 import sys
 
-ENTRY = "entry.png"
-EXPECTED_SHA256 = "bcaddb23fb3f34c7a81040260bce6c02b78d9be864c2c5166313bb26912c5a1d"
+
+def sha256_file(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(65536), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def main():
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR")
-    if not out_dir:
-        print("MAKEFUN_OUTPUT_DIR is not set", file=sys.stderr)
+    here = os.path.dirname(os.path.abspath(__file__))
+    source = os.path.join(here, "entry.png")
+    if not os.path.isfile(source):
+        print("error: bundled entry.png is missing from the repository",
+              file=sys.stderr)
         return 1
-    src = os.path.join(os.path.dirname(os.path.abspath(__file__)), ENTRY)
-    with open(src, "rb") as fh:
-        src_digest = hashlib.sha256(fh.read()).hexdigest()
-    if src_digest != EXPECTED_SHA256:
-        print(f"source {ENTRY} hash mismatch: {src_digest}", file=sys.stderr)
-        return 1
+    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "out")
     os.makedirs(out_dir, exist_ok=True)
-    dst = os.path.join(out_dir, ENTRY)
-    shutil.copyfile(src, dst)
-    with open(dst, "rb") as fh:
-        digest = hashlib.sha256(fh.read()).hexdigest()
-    if digest != EXPECTED_SHA256:
-        print(f"SHA-256 mismatch: {digest} != {EXPECTED_SHA256}", file=sys.stderr)
+    target = os.path.join(out_dir, "entry.png")
+    shutil.copyfile(source, target)
+    if sha256_file(source) != sha256_file(target):
+        print("error: copied entry.png does not match the bundled file",
+              file=sys.stderr)
         return 1
-    if os.path.getsize(dst) != os.path.getsize(src):
-        print("size mismatch after copy", file=sys.stderr)
-        return 1
-    print(f"wrote {dst} ({os.path.getsize(dst)} bytes, sha256 {digest})")
+    print("wrote " + target + " sha256=" + sha256_file(target))
     return 0
 
 
